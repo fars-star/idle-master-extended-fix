@@ -1,0 +1,82 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'fix/**'
+      - 'packages/**'
+      - 'verify.py'
+      - 'START.cmd'
+      - 'SHA256SUMS'
+      - '.github/workflows/build-gui.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish 1.10.0 R2 to GitHub Releases after Windows tests
+        type: boolean
+        required: false
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify the Windows archive
+        run: python verify.py
+      - name: Check first and repeated installation
+        shell: cmd
+        run: |
+          call START.cmd --verify || exit /b 1
+          call START.cmd --prepare || exit /b 1
+          call START.cmd --prepare || exit /b 1
+      - name: Check shipped x86 GUI against simulated games
+        shell: powershell
+        run: ./fix/gui/Build.ps1 -TestPackage
+      - name: Compile GUI on manual request
+        if: github.event_name == 'workflow_dispatch'
+        shell: powershell
+        run: ./fix/gui/Build.ps1
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gui-r2
+          path: build/gui/IdleMasterExtended.exe
+          if-no-files-found: error
+          retention-days: 7
+  release:
+    name: Publish Windows ZIP
+    needs: build
+    if: github.repository == 'fars-star/idle-master-extended-fix' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check archive and assemble release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          cp .github/RELEASE.md "$RUNNER_TEMP/notes.md"
+          printf '\n**SHA-256** `%s`\n' "$(cut -d' ' -f1 SHA256SUMS)" >> "$RUNNER_TEMP/notes.md"
+      - name: Create the release and verify the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset=IdleMasterExtended-1.10.0-R2-win-x86.zip
+          tag=v1.10.0-r2
+          gh release create "$tag" "packages/$asset" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --latest --title 'Idle Master Extended Fix 1.10.0 R2' \
+            --notes-file "$RUNNER_TEMP/notes.md"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$asset" --dir "$RUNNER_TEMP/check"
+          cmp "packages/$asset" "$RUNNER_TEMP/check/$asset"

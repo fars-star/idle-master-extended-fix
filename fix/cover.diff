@@ -1,0 +1,11 @@
+--- a/steam-idle/frmMain.cs
++++ b/steam-idle/frmMain.cs
+@@ -15,7 +15,7 @@
+         public frmMain(long appid)
+         {
+             InitializeComponent();
+-            picApp.Load("http://cdn.akamai.steamstatic.com/steam/apps/" + appid.ToString() + "/header_292x136.jpg");
++            // Modified 2026-12-18: the helper must work without CDN banner images.
+         }
+ 
+         private void frmMain_Load(object sender, EventArgs e)

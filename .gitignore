@@ -1,0 +1,35 @@
+# Personal settings and runtime files
+user.config
+*.exe.config
+*.log
+*.db
+*.db-*
+*.key
+*.pem
+.env*
+*.local.*
+*.session
+cookies*
+config/
+logs/
+
+# Build and editor output
+*.user
+*.exe
+*.dll
+*.pdb
+bin/
+obj/
+build/
+dist/
+__pycache__/
+*.pyc
+.vs/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+IdleMasterExtended-1.10.0-RU/
+steam-idle/
+*.zip
+!packages/IdleMasterExtended-1.10.0-R2-win-x86.zip
